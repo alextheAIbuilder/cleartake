@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Hero from "@/components/Hero";
 import UrlInput from "@/components/UrlInput";
 import ExampleCards from "@/components/ExampleCards";
 import ResultSection from "@/components/ResultSection";
+import HistorySidebar, { saveToHistory } from "@/components/HistorySidebar";
 import Footer from "@/components/Footer";
 import type { AnalysisResult, LoadingStep } from "@/lib/types";
 
@@ -13,13 +14,29 @@ export default function Home() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // On mount: check URL params for ?v=VIDEO_ID and auto-analyze
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const videoId = params.get("v");
+    if (videoId) {
+      handleAnalyze(`https://www.youtube.com/watch?v=${videoId}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleAnalyze = async (url: string) => {
     setResult(null);
     setError(null);
     setLoadingStep("fetching-details");
 
+    // Extract video ID for URL param update
+    const videoIdMatch = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    if (videoIdMatch) {
+      const newUrl = `${window.location.pathname}?v=${videoIdMatch[1]}`;
+      history.replaceState(null, "", newUrl);
+    }
+
     try {
-      // Simulate progress steps (the API handles everything but we show stages)
       const stepTimer1 = setTimeout(
         () => setLoadingStep("getting-transcript"),
         1500
@@ -46,29 +63,48 @@ export default function Home() {
       const data: AnalysisResult = await res.json();
       setResult(data);
       setLoadingStep("done");
+
+      // Save to history
+      saveToHistory({
+        videoId: data.videoId,
+        title: data.title,
+        author: data.author,
+        thumbnail: data.thumbnail,
+        verdict: data.verdict,
+        timestamp: Date.now(),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setLoadingStep("error");
     }
   };
 
+  const handleHistorySelect = (videoId: string) => {
+    handleAnalyze(`https://www.youtube.com/watch?v=${videoId}`);
+  };
+
   return (
-    <main className="min-h-screen flex flex-col">
-      <div className="flex-1">
-        <Hero />
-        <UrlInput onSubmit={handleAnalyze} loadingStep={loadingStep} />
-
-        {error && (
-          <div className="max-w-2xl mx-auto px-4 pb-8">
-            <div className="bg-red-950/50 border border-red-800/50 rounded-lg p-4 text-red-300 text-sm text-center">
-              {error}
+    <>
+      <HistorySidebar onSelect={handleHistorySelect} />
+      <main className="min-h-screen flex flex-col">
+        <div className="flex-1">
+          <Hero />
+          <UrlInput onSubmit={handleAnalyze} loadingStep={loadingStep} />
+          {error && (
+            <div className="max-w-2xl mx-auto px-4 mb-6">
+              <p className="text-red-400 text-sm text-center bg-red-950/30 border border-red-800/40 rounded-lg py-3 px-4">
+                {error}
+              </p>
             </div>
-          </div>
-        )}
-
-        {result ? <ResultSection result={result} /> : <ExampleCards />}
-      </div>
-      <Footer />
-    </main>
+          )}
+          {result ? (
+            <ResultSection result={result} />
+          ) : loadingStep === "idle" ? (
+            <ExampleCards />
+          ) : null}
+        </div>
+        <Footer />
+      </main>
+    </>
   );
 }

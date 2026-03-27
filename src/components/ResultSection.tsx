@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AnalysisResult } from "@/lib/types";
+import VerdictBanner from "./VerdictBanner";
 
 interface ResultSectionProps {
   result: AnalysisResult;
@@ -13,21 +14,48 @@ function Card({
   children,
   className = "",
   delay = 0,
+  copyText,
 }: {
   title: string;
   icon: string;
   children: React.ReactNode;
   className?: string;
   delay?: number;
+  copyText?: string;
 }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    if (!copyText) return;
+    navigator.clipboard.writeText(copyText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
   return (
     <div
       className={`bg-card border border-card-border rounded-lg p-5 animate-fade-in-up ${className}`}
       style={{ animationDelay: `${delay * 0.1}s`, opacity: 0, animationFillMode: "forwards" }}
     >
-      <h3 className="text-white font-semibold text-sm mb-3 flex items-center gap-2">
-        <span>{icon}</span> {title}
-      </h3>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-white font-semibold text-sm flex items-center gap-2">
+          <span>{icon}</span> {title}
+        </h3>
+        {copyText && (
+          <button
+            onClick={handleCopy}
+            className="text-xs text-neutral-600 hover:text-neutral-300 transition-colors ml-2 shrink-0"
+            title="Copy this section"
+          >
+            {copied ? "✓" : (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            )}
+          </button>
+        )}
+      </div>
       {children}
     </div>
   );
@@ -61,8 +89,9 @@ function ListItems({
 export default function ResultSection({ result }: ResultSectionProps) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    const text = `ClearTake Analysis: ${result.title}
+  const fullText = `ClearTake Analysis: ${result.title}
+
+Verdict: ${result.verdict.replace(/_/g, " ")} — ${result.verdictReason}
 
 Motive: ${result.motive}
 
@@ -77,39 +106,53 @@ ${result.whatsExaggerated.map((e) => `• ${e}`).join("\n")}
 Key Takeaways:
 ${result.keyTakeaways.map((t) => `• ${t}`).join("\n")}
 
-Bottom Line: ${result.bottomLine}`;
+Bottom Line: ${result.bottomLine}
 
-    navigator.clipboard.writeText(text);
+Analyzed by ClearTake — cleartake.vercel.app`;
+
+  const handleCopyAll = () => {
+    navigator.clipboard.writeText(fullText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const shareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}?v=${result.videoId}`
+      : "";
 
   const handleShare = () => {
     if (navigator.share) {
       navigator.share({
         title: `ClearTake: ${result.title}`,
-        text: `Bottom Line: ${result.bottomLine}`,
+        text: `${result.verdict === "worth_watching" ? "✅" : result.verdict === "proceed_with_caution" ? "⚠️" : "🚫"} ${result.verdictReason}`,
+        url: shareUrl,
       });
     } else {
-      handleCopy();
+      navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 
   return (
     <div className="max-w-4xl mx-auto px-4 pb-16">
+      {/* Verdict Banner */}
+      <VerdictBanner verdict={result.verdict} verdictReason={result.verdictReason} />
+
       {/* Action buttons */}
       <div className="flex justify-end gap-2 mb-4">
         <button
-          onClick={handleCopy}
+          onClick={handleCopyAll}
           className="text-xs bg-card border border-card-border hover:border-accent text-neutral-400 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
         >
-          {copied ? "Copied!" : "Copy"}
+          {copied ? "Copied!" : "Copy All"}
         </button>
         <button
           onClick={handleShare}
           className="text-xs bg-card border border-card-border hover:border-accent text-neutral-400 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
         >
-          Share
+          Share Link
         </button>
       </div>
 
@@ -132,33 +175,58 @@ Bottom Line: ${result.bottomLine}`;
 
       <div className="grid md:grid-cols-2 gap-4 mt-4">
         {/* Creator's Motive */}
-        <Card title="Creator's Motive" icon="🎯" delay={1}>
+        <Card
+          title="Creator's Motive"
+          icon="🎯"
+          delay={1}
+          copyText={result.motive}
+        >
           <p className="text-neutral-300 text-sm leading-relaxed">
             {result.motive}
           </p>
         </Card>
 
         {/* Summary */}
-        <Card title="Summary" icon="📝" delay={2}>
+        <Card
+          title="Summary"
+          icon="📝"
+          delay={2}
+          copyText={result.summary}
+        >
           <p className="text-neutral-300 text-sm leading-relaxed">
             {result.summary}
           </p>
         </Card>
 
         {/* What's Real */}
-        <Card title="What's Real" icon="✅" delay={3}>
+        <Card
+          title="What's Real"
+          icon="✅"
+          delay={3}
+          copyText={result.whatsReal.map((r) => `• ${r}`).join("\n")}
+        >
           <ListItems items={result.whatsReal} color="green" />
         </Card>
 
         {/* What's Exaggerated */}
-        <Card title="What's Exaggerated" icon="⚠️" delay={4}>
+        <Card
+          title="What's Exaggerated"
+          icon="⚠️"
+          delay={4}
+          copyText={result.whatsExaggerated.map((e) => `• ${e}`).join("\n")}
+        >
           <ListItems items={result.whatsExaggerated} color="amber" />
         </Card>
       </div>
 
       {/* Key Takeaways */}
       <div className="mt-4">
-        <Card title="Key Takeaways" icon="💡" delay={5}>
+        <Card
+          title="Key Takeaways"
+          icon="💡"
+          delay={5}
+          copyText={result.keyTakeaways.map((t) => `• ${t}`).join("\n")}
+        >
           <ul className="space-y-2">
             {result.keyTakeaways.map((t, i) => (
               <li
@@ -175,11 +243,43 @@ Bottom Line: ${result.bottomLine}`;
 
       {/* Bottom Line */}
       <div className="mt-4">
-        <Card title="Bottom Line" icon="🏁" delay={6}>
+        <Card
+          title="Bottom Line"
+          icon="🏁"
+          delay={6}
+          copyText={result.bottomLine}
+        >
           <p className="text-white text-sm leading-relaxed font-medium">
             {result.bottomLine}
           </p>
         </Card>
+      </div>
+
+      {/* Lead Capture — NexomateAI */}
+      <div className="mt-6">
+        <div
+          className="border border-teal-600/40 bg-teal-950/30 rounded-xl p-5 animate-fade-in-up"
+          style={{ animationDelay: "0.8s", opacity: 0, animationFillMode: "forwards" }}
+        >
+          <h3 className="text-white font-semibold text-sm mb-1">
+            ⚡ Save Time on Content Research
+          </h3>
+          <p className="text-neutral-400 text-sm mb-3 leading-relaxed">
+            We build AI systems for businesses — automating the repetitive work so you focus on what matters.
+            Free 30-min audit, no pitch, just value.
+          </p>
+          <a
+            href="https://nexomateai.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 bg-teal-500 hover:bg-teal-400 text-teal-950 font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
+          >
+            Book Free Audit →
+          </a>
+          <p className="text-neutral-600 text-xs mt-2">
+            Used by NexomateAI clients to save 10+ hrs/week
+          </p>
+        </div>
       </div>
     </div>
   );

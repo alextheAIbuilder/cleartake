@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import path from "path";
+import type { Verdict } from "@/lib/types";
 
 const execFileAsync = promisify(execFile);
 
@@ -65,27 +66,46 @@ Rules:
 
 Return ONLY valid JSON with this exact structure:
 {
+  "verdict": "worth_watching" | "proceed_with_caution" | "skip_it",
+  "verdictReason": "One sentence explaining the verdict",
   "motive": "What the creator's likely motive is (1-2 sentences)",
   "summary": "Concise summary of the video content (2-3 sentences)",
   "whatsReal": ["Point 1", "Point 2", "Point 3"],
   "whatsExaggerated": ["Point 1", "Point 2"],
   "keyTakeaways": ["Takeaway 1", "Takeaway 2", "Takeaway 3"],
   "bottomLine": "Final honest verdict (1-2 sentences)"
-}`;
+}
+
+Verdict guide:
+- worth_watching: Genuine value, honest, creator transparent about motives
+- proceed_with_caution: Some value but has a clear agenda or overstates claims
+- skip_it: Mostly hype, clickbait, or misleading`;
 
 async function analyzeWithAI(
   transcript: string,
   title: string,
   author: string
-) {
-  const apiKey = process.env.OPENAI_API_KEY;
+): Promise<{
+  verdict: Verdict;
+  verdictReason: string;
+  motive: string;
+  summary: string;
+  whatsReal: string[];
+  whatsExaggerated: string[];
+  keyTakeaways: string[];
+  bottomLine: string;
+}> {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
 
   if (!apiKey) {
     // Mock mode
     return {
+      verdict: "proceed_with_caution",
+      verdictReason:
+        "Mock mode — set ANTHROPIC_API_KEY in .env.local for real analysis.",
       motive:
-        "Unable to determine motive — running in mock mode. Set OPENAI_API_KEY to enable real analysis.",
-      summary: `This is a mock analysis of "${title}" by ${author}. The video transcript was fetched successfully (${transcript.length} characters). Set your OPENAI_API_KEY environment variable for real AI-powered analysis.`,
+        "Unable to determine motive — running in mock mode. Set ANTHROPIC_API_KEY to enable real analysis.",
+      summary: `This is a mock analysis of "${title}" by ${author}. The video transcript was fetched successfully (${transcript.length} characters). Set your ANTHROPIC_API_KEY environment variable for real AI-powered analysis.`,
       whatsReal: [
         "The transcript was successfully retrieved",
         "Video metadata was fetched correctly",
@@ -93,41 +113,40 @@ async function analyzeWithAI(
       ],
       whatsExaggerated: [
         "This mock analysis cannot evaluate actual content claims",
-        "Real analysis requires an OpenAI API key",
+        "Real analysis requires an Anthropic API key",
       ],
       keyTakeaways: [
-        "Set OPENAI_API_KEY in .env.local for real analysis",
+        "Set ANTHROPIC_API_KEY in .env.local for real analysis",
         "The app infrastructure is fully functional",
         "Try again with an API key to see real results",
       ],
       bottomLine:
-        "Mock mode active. The pipeline works — add your OpenAI API key to unlock real AI analysis.",
+        "Mock mode active. The pipeline works — add your Anthropic API key to unlock real AI analysis.",
     };
   }
 
-  const OpenAI = (await import("openai")).default;
-  const openai = new OpenAI({ apiKey });
+  const Anthropic = (await import("@anthropic-ai/sdk")).default;
+  const client = new Anthropic({ apiKey });
 
-  const truncatedTranscript = transcript.slice(0, 12000);
+  const truncatedTranscript = transcript.slice(0, 14000);
 
-  const completion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
+  const message = await client.messages.create({
+    model: "claude-3-5-haiku-20241022",
+    max_tokens: 1024,
+    system: SYSTEM_PROMPT,
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
       {
         role: "user",
         content: `Analyze this YouTube video:\n\nTitle: ${title}\nCreator: ${author}\n\nTranscript:\n${truncatedTranscript}`,
       },
     ],
-    temperature: 0.7,
-    max_tokens: 1000,
   });
 
-  const content = completion.choices[0]?.message?.content;
-  if (!content) throw new Error("No response from AI");
+  const content = message.content[0];
+  if (content.type !== "text") throw new Error("Unexpected response type");
 
   // Extract JSON from the response (handle markdown code blocks)
-  const jsonMatch = content.match(/\{[\s\S]*\}/);
+  const jsonMatch = content.text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) throw new Error("Invalid AI response format");
 
   return JSON.parse(jsonMatch[0]);
