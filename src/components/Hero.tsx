@@ -1,6 +1,22 @@
 export default function Hero() {
+  const shareTweetText = encodeURIComponent(
+    "This tool is wild — paste any YouTube URL and it tells you the creator's actual motive, what's real, what's exaggerated, and if it's worth your time 👇\n\ncleartake.vercel.app\n\nby @SufiAI4"
+  );
+  const shareHref = `https://twitter.com/intent/tweet?text=${shareTweetText}`;
+
   return (
     <div className="text-center pt-20 pb-8 px-4">
+      <a
+        href={shareHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-300 border border-neutral-800 hover:border-neutral-600 rounded-full px-3 py-1 mb-5 transition-colors"
+      >
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.74l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+        </svg>
+        Share this tool
+      </a>
       <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-white mb-4">
         Clear<span className="text-accent">Take</span>
       </h1>

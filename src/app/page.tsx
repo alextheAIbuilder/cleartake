@@ -28,6 +28,7 @@ export default function Home() {
     setResult(null);
     setError(null);
     setLoadingStep("fetching-details");
+    document.title = "ClearTake — Analyzing...";
 
     // Extract video ID for URL param update
     const videoIdMatch = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
@@ -63,6 +64,15 @@ export default function Home() {
       const data: AnalysisResult = await res.json();
       setResult(data);
       setLoadingStep("done");
+
+      // Update page title dynamically
+      const verdictEmoji =
+        data.verdict === "worth_watching"
+          ? "✅"
+          : data.verdict === "proceed_with_caution"
+          ? "⚠️"
+          : "🚫";
+      document.title = `${verdictEmoji} ${data.title.slice(0, 60)} — ClearTake`;
 
       // Save to history
       saveToHistory({

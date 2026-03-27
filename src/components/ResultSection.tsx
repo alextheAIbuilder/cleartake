@@ -121,6 +121,34 @@ Analyzed by ClearTake — cleartake.vercel.app`;
       ? `${window.location.origin}?v=${result.videoId}`
       : "";
 
+  // Build X/Twitter share URL
+  const verdictEmoji =
+    result.verdict === "worth_watching"
+      ? "✅"
+      : result.verdict === "proceed_with_caution"
+      ? "⚠️"
+      : "🚫";
+
+  const buildTweetText = () => {
+    const titleSnippet =
+      result.title.length > 55
+        ? result.title.slice(0, 52) + "…"
+        : result.title;
+    const reasonSnippet =
+      result.verdictReason.length > 80
+        ? result.verdictReason.slice(0, 77) + "…"
+        : result.verdictReason;
+
+    return (
+      `${verdictEmoji} "${titleSnippet}"\n\n` +
+      `${reasonSnippet}\n\n` +
+      `Analyzed by @SufiAI4's ClearTake 👇\n` +
+      shareUrl
+    );
+  };
+
+  const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(buildTweetText())}`;
+
   const handleShare = () => {
     if (navigator.share) {
       navigator.share({
@@ -141,7 +169,7 @@ Analyzed by ClearTake — cleartake.vercel.app`;
       <VerdictBanner verdict={result.verdict} verdictReason={result.verdictReason} />
 
       {/* Action buttons */}
-      <div className="flex justify-end gap-2 mb-4">
+      <div className="flex justify-end gap-2 mb-4 flex-wrap">
         <button
           onClick={handleCopyAll}
           className="text-xs bg-card border border-card-border hover:border-accent text-neutral-400 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
@@ -154,6 +182,17 @@ Analyzed by ClearTake — cleartake.vercel.app`;
         >
           Share Link
         </button>
+        <a
+          href={tweetUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs bg-black border border-neutral-700 hover:border-white text-neutral-300 hover:text-white px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.74l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+          </svg>
+          Post to X
+        </a>
       </div>
 
       {/* Video Details */}
@@ -258,27 +297,54 @@ Analyzed by ClearTake — cleartake.vercel.app`;
       {/* Lead Capture — NexomateAI */}
       <div className="mt-6">
         <div
-          className="border border-teal-600/40 bg-teal-950/30 rounded-xl p-5 animate-fade-in-up"
+          className="relative border border-teal-600/40 bg-teal-950/20 rounded-xl p-6 animate-fade-in-up overflow-hidden"
           style={{ animationDelay: "0.8s", opacity: 0, animationFillMode: "forwards" }}
         >
-          <h3 className="text-white font-semibold text-sm mb-1">
-            ⚡ Save Time on Content Research
-          </h3>
-          <p className="text-neutral-400 text-sm mb-3 leading-relaxed">
-            We build AI systems for businesses — automating the repetitive work so you focus on what matters.
-            Free 30-min audit, no pitch, just value.
-          </p>
-          <a
-            href="https://nexomateai.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 bg-teal-500 hover:bg-teal-400 text-teal-950 font-semibold text-sm px-4 py-2 rounded-lg transition-colors"
-          >
-            Book Free Audit →
-          </a>
-          <p className="text-neutral-600 text-xs mt-2">
-            Used by NexomateAI clients to save 10+ hrs/week
-          </p>
+          {/* Background glow */}
+          <div className="absolute -top-8 -right-8 w-32 h-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none" />
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex-1">
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="text-teal-400 text-xs font-semibold tracking-widest uppercase">NexomateAI</span>
+                <span className="text-teal-700 text-xs">•</span>
+                <span className="text-teal-600 text-xs">AI Automation</span>
+              </div>
+              <h3 className="text-white font-bold text-base mb-1.5 leading-snug">
+                Running an insurance agency?<br />
+                <span className="text-teal-400">AI can save you 15+ hrs/week.</span>
+              </h3>
+              <p className="text-neutral-400 text-sm leading-relaxed max-w-md">
+                We automate quotes, follow-ups, renewals, and compliance docs — so your team closes more, faster. No fluff, just working systems.
+              </p>
+
+              {/* Social proof pills */}
+              <div className="flex flex-wrap gap-2 mt-3">
+                {["📋 Quote automation", "🔁 Renewal follow-ups", "📞 Lead nurturing"].map((tag) => (
+                  <span
+                    key={tag}
+                    className="text-xs text-teal-300/70 bg-teal-900/40 border border-teal-700/30 px-2.5 py-1 rounded-full"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 shrink-0">
+              <a
+                href="https://nexomateai.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 bg-teal-500 hover:bg-teal-400 text-teal-950 font-bold text-sm px-5 py-2.5 rounded-lg transition-all hover:scale-105 shadow-lg shadow-teal-900/40 whitespace-nowrap"
+              >
+                Get Free AI Audit →
+              </a>
+              <p className="text-neutral-600 text-xs text-center">
+                30 min · no pitch · just value
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
