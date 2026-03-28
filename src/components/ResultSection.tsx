@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AnalysisResult } from "@/lib/types";
 import VerdictBanner from "./VerdictBanner";
+import EmailCapture from "./EmailCapture";
 
 interface ResultSectionProps {
   result: AnalysisResult;
@@ -293,6 +294,9 @@ Analyzed by ClearTake — cleartake.vercel.app`;
           </p>
         </Card>
       </div>
+
+      {/* Email Lead Capture */}
+      <EmailCapture videoId={result.videoId} videoTitle={result.title} />
 
       {/* Lead Capture — NexomateAI */}
       <div className="mt-6">

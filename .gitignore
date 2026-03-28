@@ -11,3 +11,5 @@ npm-debug.log*
 node_modules
 .next
 .vercel
+# Subscriber data — do NOT commit
+data/subscribers.json

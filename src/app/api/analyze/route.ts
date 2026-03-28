@@ -1,10 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { execFile } from "child_process";
-import { promisify } from "util";
-import path from "path";
 import type { Verdict } from "@/lib/types";
-
-const execFileAsync = promisify(execFile);
 
 function extractVideoId(url: string): string | null {
   const patterns = [
@@ -39,19 +34,65 @@ async function fetchMetadata(videoId: string) {
   };
 }
 
+async function fetchTranscriptSupadata(videoId: string): Promise<string> {
+  const apiKey = process.env.SUPADATA_API_KEY;
+  if (!apiKey) throw new Error("SUPADATA_API_KEY not set");
+
+  const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const endpoint = `https://api.supadata.ai/v1/youtube/transcript?url=${encodeURIComponent(videoUrl)}&text=true&lang=en`;
+
+  const res = await fetch(endpoint, {
+    headers: { "x-api-key": apiKey },
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Supadata error ${res.status}: ${body.slice(0, 200)}`);
+  }
+
+  const data = await res.json();
+
+  // data.content is either a string (text=true) or array of segments
+  if (typeof data.content === "string") {
+    return data.content;
+  }
+  if (Array.isArray(data.content)) {
+    return data.content.map((s: { text?: string }) => s.text ?? "").join(" ");
+  }
+
+  throw new Error("Unexpected transcript format from Supadata");
+}
+
+async function fetchTranscriptFallback(videoId: string): Promise<string> {
+  // Fallback: yt-api.nexomateai.com (TranscribeStack)
+  const apiKey = process.env.TRANSCRIBESTACK_API_KEY;
+  if (!apiKey) throw new Error("No fallback transcript API key set");
+
+  const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+  const endpoint = `https://yt-api.nexomateai.com/v1/transcript?url=${encodeURIComponent(videoUrl)}&lang=en&format=text`;
+
+  const res = await fetch(endpoint, {
+    headers: { "x-api-key": apiKey },
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (!res.ok) throw new Error(`TranscribeStack error ${res.status}`);
+  const text = await res.text();
+  return text;
+}
+
 async function fetchTranscript(videoId: string): Promise<string> {
-  const scriptPath = path.join(process.cwd(), "scripts", "transcript.py");
   try {
-    const { stdout } = await execFileAsync("python3", [scriptPath, videoId], {
-      timeout: 30000,
-    });
-    const data = JSON.parse(stdout);
-    if (data.error) throw new Error(data.error);
-    return data.transcript;
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to fetch transcript";
-    throw new Error(`Transcript error: ${message}`);
+    return await fetchTranscriptSupadata(videoId);
+  } catch (e1) {
+    console.warn("Supadata failed, trying TranscribeStack fallback:", e1);
+    try {
+      return await fetchTranscriptFallback(videoId);
+    } catch (e2) {
+      console.error("Both transcript APIs failed:", e2);
+      throw new Error("Could not fetch transcript. The video may be private, have no captions, or live stream.");
+    }
   }
 }
 
@@ -98,7 +139,6 @@ async function analyzeWithAI(
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
   if (!apiKey) {
-    // Mock mode
     return {
       verdict: "proceed_with_caution",
       verdictReason:
@@ -145,7 +185,6 @@ async function analyzeWithAI(
   const content = message.content[0];
   if (content.type !== "text") throw new Error("Unexpected response type");
 
-  // Extract JSON from the response (handle markdown code blocks)
   const jsonMatch = content.text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) throw new Error("Invalid AI response format");
 
@@ -175,7 +214,6 @@ export async function POST(request: NextRequest) {
       fetchTranscript(videoId),
     ]);
 
-    // Analyze with AI
     const analysis = await analyzeWithAI(
       transcript,
       metadata.title,
