@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { AnalysisResult } from "@/lib/types";
 import VerdictBanner from "./VerdictBanner";
 import EmailCapture from "./EmailCapture";
+import CredibilityScore from "./CredibilityScore";
+import InsuranceAgentCard from "./InsuranceAgentCard";
 
 interface ResultSectionProps {
   result: AnalysisResult;
@@ -90,9 +92,19 @@ function ListItems({
 export default function ResultSection({ result }: ResultSectionProps) {
   const [copied, setCopied] = useState(false);
 
+  const insuranceSection =
+    result.insuranceContext?.isInsuranceRelated
+      ? `\n🏢 Insurance Agent Mode:
+Safe to Share: ${result.insuranceContext.agentSafeToShare ? "Yes ✅" : "No ⚠️"}
+${result.insuranceContext.agentSafetyReason}
+Carrier Bias: ${result.insuranceContext.carrierBias ?? "None detected"}
+Compliance Flags: ${result.insuranceContext.regulatoryFlags?.length ? result.insuranceContext.regulatoryFlags.join(", ") : "None"}\n`
+      : "";
+
   const fullText = `ClearTake Analysis: ${result.title}
 
 Verdict: ${result.verdict.replace(/_/g, " ")} — ${result.verdictReason}
+Credibility Score: ${result.credibilityScore}/100
 
 Motive: ${result.motive}
 
@@ -106,7 +118,7 @@ ${result.whatsExaggerated.map((e) => `• ${e}`).join("\n")}
 
 Key Takeaways:
 ${result.keyTakeaways.map((t) => `• ${t}`).join("\n")}
-
+${insuranceSection}
 Bottom Line: ${result.bottomLine}
 
 Analyzed by ClearTake — cleartake.vercel.app`;
@@ -168,6 +180,13 @@ Analyzed by ClearTake — cleartake.vercel.app`;
     <div className="max-w-4xl mx-auto px-4 pb-16">
       {/* Verdict Banner */}
       <VerdictBanner verdict={result.verdict} verdictReason={result.verdictReason} />
+
+      {/* Credibility Score */}
+      {typeof result.credibilityScore === "number" && (
+        <div className="mb-4">
+          <CredibilityScore score={result.credibilityScore} />
+        </div>
+      )}
 
       {/* Action buttons */}
       <div className="flex justify-end gap-2 mb-4 flex-wrap">
@@ -280,6 +299,13 @@ Analyzed by ClearTake — cleartake.vercel.app`;
           </ul>
         </Card>
       </div>
+
+      {/* Insurance Agent Mode */}
+      {result.insuranceContext?.isInsuranceRelated && (
+        <div className="mt-4">
+          <InsuranceAgentCard context={result.insuranceContext} />
+        </div>
+      )}
 
       {/* Bottom Line */}
       <div className="mt-4">

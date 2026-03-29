@@ -1,5 +1,13 @@
 export type Verdict = "worth_watching" | "proceed_with_caution" | "skip_it";
 
+export interface InsuranceContext {
+  isInsuranceRelated: boolean;
+  carrierBias: string | null;
+  regulatoryFlags: string[];
+  agentSafeToShare: boolean;
+  agentSafetyReason: string;
+}
+
 export interface AnalysisResult {
   videoId: string;
   title: string;
@@ -13,6 +21,8 @@ export interface AnalysisResult {
   bottomLine: string;
   verdict: Verdict;
   verdictReason: string;
+  credibilityScore: number;
+  insuranceContext?: InsuranceContext;
 }
 
 export interface HistoryItem {

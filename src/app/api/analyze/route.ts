@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { Verdict } from "@/lib/types";
+import type { Verdict, InsuranceContext } from "@/lib/types";
 
 function extractVideoId(url: string): string | null {
   const patterns = [
@@ -105,17 +105,40 @@ Rules:
 - Be fair, not cynical — give credit where it's due
 - Be concise and direct
 
+Also assign a credibilityScore from 0-100:
+- 85-100: Highly credible, transparent, well-sourced
+- 65-84: Mostly credible with minor agenda or some unverified claims
+- 40-64: Mixed — some value but notable bias, cherry-picking, or sales push
+- 20-39: Low credibility — primarily promotional, misleading framing
+- 0-19: Not credible — outright misleading, manipulative, or deceptive
+
+Also detect if the video is related to insurance (life, health, auto, home, commercial, annuities, etc.) or financial planning. If it is, fill the insuranceContext object. If not, set isInsuranceRelated to false and leave other fields as defaults.
+
 Return ONLY valid JSON with this exact structure:
 {
   "verdict": "worth_watching" | "proceed_with_caution" | "skip_it",
   "verdictReason": "One sentence explaining the verdict",
+  "credibilityScore": 75,
   "motive": "What the creator's likely motive is (1-2 sentences)",
   "summary": "Concise summary of the video content (2-3 sentences)",
   "whatsReal": ["Point 1", "Point 2", "Point 3"],
   "whatsExaggerated": ["Point 1", "Point 2"],
   "keyTakeaways": ["Takeaway 1", "Takeaway 2", "Takeaway 3"],
-  "bottomLine": "Final honest verdict (1-2 sentences)"
+  "bottomLine": "Final honest verdict (1-2 sentences)",
+  "insuranceContext": {
+    "isInsuranceRelated": false,
+    "carrierBias": null,
+    "regulatoryFlags": [],
+    "agentSafeToShare": false,
+    "agentSafetyReason": ""
+  }
 }
+
+For insuranceContext when isInsuranceRelated is true:
+- carrierBias: Name the carrier/product if creator clearly favors one, or null if neutral
+- regulatoryFlags: Any compliance concerns (e.g., "Quotes specific policy returns without disclosures", "May violate NAIC suitability guidelines")
+- agentSafeToShare: true ONLY if an insurance agent could safely share this with a prospect/client without risking their reputation or compliance. Must be genuinely educational and balanced.
+- agentSafetyReason: One sentence explaining why it is or isn't safe to share with clients.
 
 Verdict guide:
 - worth_watching: Genuine value, honest, creator transparent about motives
@@ -129,12 +152,14 @@ async function analyzeWithAI(
 ): Promise<{
   verdict: Verdict;
   verdictReason: string;
+  credibilityScore: number;
   motive: string;
   summary: string;
   whatsReal: string[];
   whatsExaggerated: string[];
   keyTakeaways: string[];
   bottomLine: string;
+  insuranceContext?: InsuranceContext;
 }> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
@@ -143,6 +168,7 @@ async function analyzeWithAI(
       verdict: "proceed_with_caution",
       verdictReason:
         "Mock mode — set ANTHROPIC_API_KEY in .env.local for real analysis.",
+      credibilityScore: 50,
       motive:
         "Unable to determine motive — running in mock mode. Set ANTHROPIC_API_KEY to enable real analysis.",
       summary: `This is a mock analysis of "${title}" by ${author}. The video transcript was fetched successfully (${transcript.length} characters). Set your ANTHROPIC_API_KEY environment variable for real AI-powered analysis.`,
@@ -162,6 +188,13 @@ async function analyzeWithAI(
       ],
       bottomLine:
         "Mock mode active. The pipeline works — add your Anthropic API key to unlock real AI analysis.",
+      insuranceContext: {
+        isInsuranceRelated: false,
+        carrierBias: null,
+        regulatoryFlags: [],
+        agentSafeToShare: false,
+        agentSafetyReason: "",
+      },
     };
   }
 
@@ -172,7 +205,7 @@ async function analyzeWithAI(
 
   const message = await client.messages.create({
     model: "claude-3-5-haiku-20241022",
-    max_tokens: 1024,
+    max_tokens: 1500,
     system: SYSTEM_PROMPT,
     messages: [
       {
@@ -188,7 +221,26 @@ async function analyzeWithAI(
   const jsonMatch = content.text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) throw new Error("Invalid AI response format");
 
-  return JSON.parse(jsonMatch[0]);
+  const parsed = JSON.parse(jsonMatch[0]);
+
+  // Ensure credibilityScore is a valid number in range
+  if (typeof parsed.credibilityScore !== "number") {
+    parsed.credibilityScore = 50;
+  }
+  parsed.credibilityScore = Math.max(0, Math.min(100, Math.round(parsed.credibilityScore)));
+
+  // Ensure insuranceContext has defaults if missing
+  if (!parsed.insuranceContext) {
+    parsed.insuranceContext = {
+      isInsuranceRelated: false,
+      carrierBias: null,
+      regulatoryFlags: [],
+      agentSafeToShare: false,
+      agentSafetyReason: "",
+    };
+  }
+
+  return parsed;
 }
 
 export async function POST(request: NextRequest) {
