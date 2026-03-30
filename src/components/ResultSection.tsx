@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { AnalysisResult } from "@/lib/types";
+import { buildShareUrl, formatEmailDraft } from "@/lib/share";
 import VerdictBanner from "./VerdictBanner";
 import EmailCapture from "./EmailCapture";
 import CredibilityScore from "./CredibilityScore";
@@ -91,6 +92,8 @@ function ListItems({
 
 export default function ResultSection({ result }: ResultSectionProps) {
   const [copied, setCopied] = useState(false);
+  const [emailCopied, setEmailCopied] = useState(false);
+  const [reportCopied, setReportCopied] = useState(false);
 
   const insuranceSection =
     result.insuranceContext?.isInsuranceRelated
@@ -129,6 +132,20 @@ Analyzed by ClearTake — cleartake.vercel.app`;
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleCopyEmail = () => {
+    const draft = formatEmailDraft(result);
+    navigator.clipboard.writeText(draft);
+    setEmailCopied(true);
+    setTimeout(() => setEmailCopied(false), 2000);
+  };
+
+  const handleCopyReportLink = () => {
+    const url = buildShareUrl(result);
+    navigator.clipboard.writeText(url);
+    setReportCopied(true);
+    setTimeout(() => setReportCopied(false), 2500);
+  };
+
   const shareUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}?v=${result.videoId}`
@@ -143,6 +160,8 @@ Analyzed by ClearTake — cleartake.vercel.app`;
       : "🚫";
 
   const buildTweetText = () => {
+    // Use the shareable report URL for tweets so recipients see the full analysis
+    const reportUrl = buildShareUrl(result);
     const titleSnippet =
       result.title.length > 55
         ? result.title.slice(0, 52) + "…"
@@ -156,21 +175,22 @@ Analyzed by ClearTake — cleartake.vercel.app`;
       `${verdictEmoji} "${titleSnippet}"\n\n` +
       `${reasonSnippet}\n\n` +
       `Analyzed by @SufiAI4's ClearTake 👇\n` +
-      shareUrl
+      reportUrl
     );
   };
 
   const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(buildTweetText())}`;
 
   const handleShare = () => {
+    const reportUrl = buildShareUrl(result);
     if (navigator.share) {
       navigator.share({
         title: `ClearTake: ${result.title}`,
-        text: `${result.verdict === "worth_watching" ? "✅" : result.verdict === "proceed_with_caution" ? "⚠️" : "🚫"} ${result.verdictReason}`,
-        url: shareUrl,
+        text: `${verdictEmoji} ${result.verdictReason}`,
+        url: reportUrl,
       });
     } else {
-      navigator.clipboard.writeText(shareUrl);
+      navigator.clipboard.writeText(reportUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -196,6 +216,45 @@ Analyzed by ClearTake — cleartake.vercel.app`;
         >
           {copied ? "Copied!" : "Copy All"}
         </button>
+
+        {/* Copy as Email Draft — insurance agent feature */}
+        <button
+          onClick={handleCopyEmail}
+          title="Copy a ready-to-send email draft for your client or team"
+          className="text-xs bg-card border border-card-border hover:border-teal-500/50 text-neutral-400 hover:text-teal-300 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5"
+        >
+          {emailCopied ? (
+            "✓ Email Copied!"
+          ) : (
+            <>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+              Copy as Email
+            </>
+          )}
+        </button>
+
+        {/* Share full report link (compressed URL) */}
+        <button
+          onClick={handleCopyReportLink}
+          title="Copy a shareable link with the full analysis — no re-analysis needed"
+          className="text-xs bg-card border border-card-border hover:border-teal-500/50 text-neutral-400 hover:text-teal-300 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5"
+        >
+          {reportCopied ? (
+            "✓ Report Link Copied!"
+          ) : (
+            <>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+              Share Report
+            </>
+          )}
+        </button>
+
         <button
           onClick={handleShare}
           className="text-xs bg-card border border-card-border hover:border-accent text-neutral-400 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
