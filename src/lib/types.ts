@@ -45,3 +45,26 @@ export type LoadingStep =
   | "analyzing"
   | "done"
   | "error";
+
+// Batch analysis types
+export type BatchItemStatus = "pending" | "fetching" | "analyzing" | "done" | "error";
+
+export interface BatchItem {
+  url: string;
+  status: BatchItemStatus;
+  result?: AnalysisResult;
+  error?: string;
+}
+
+export interface BatchAnalysisRequest {
+  urls: string[];
+}
+
+export interface BatchAnalysisResponse {
+  results: Array<{
+    url: string;
+    videoId?: string;
+    result?: AnalysisResult;
+    error?: string;
+  }>;
+}
